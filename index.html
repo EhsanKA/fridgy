@@ -46,6 +46,20 @@ textarea:focus,button:focus-visible{outline:3px solid #6c4cff66;outline-offset:2
 .step{font-size:22px;font-weight:800;line-height:1.35}
 .bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin:10px 0 16px}.bar div{height:100%;background:linear-gradient(90deg,var(--mint),var(--lime))}
 .ing{padding-left:20px;margin:8px 0}
+.frame{position:relative;flex:1;min-height:240px;border-radius:22px;background:#24352c;overflow:hidden;margin-bottom:14px;display:flex;align-items:center;justify-content:center}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.frame .aim{position:relative;color:#fff;font-weight:800;text-align:center;padding:0 28px;margin:0}
+.frame .tag{position:absolute;z-index:1;top:12px;left:12px;background:var(--lime);color:var(--ink);font-weight:900;font-size:13px;border-radius:99px;padding:4px 10px}
+.frame .c{position:absolute;z-index:1;width:36px;height:36px;border:4px solid #fff}
+.frame .tl{top:16px;left:16px;border-right:0;border-bottom:0;border-radius:8px 0 0 0}
+.frame .tr{top:16px;right:16px;border-left:0;border-bottom:0;border-radius:0 8px 0 0}
+.frame .bl{bottom:16px;left:16px;border-right:0;border-top:0;border-radius:0 0 0 8px}
+.frame .br{bottom:16px;right:16px;border-left:0;border-top:0;border-radius:0 0 8px 0}
+.thumbs{display:flex;gap:8px;margin:10px 0 4px}
+.mini{flex:1;position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:#24352c;border:2px solid var(--line)}
+.mini img{width:100%;height:100%;object-fit:cover;display:block}
+.mini span{display:flex;height:100%;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:13px}
+.mini b{position:absolute;left:8px;top:8px;background:var(--lime);border-radius:99px;padding:2px 8px;font-size:12px}
 </style>
 </head>
 <body>
@@ -100,10 +114,14 @@ const RECIPES=[
 const ITEMS=["eggs","courgette","spinach","tomatoes","onion","peppers","carrots","peas","cheese","parmesan","pesto","pasta","rice","tortillas","beans","chickpeas","lentils","tuna","chicken","soy sauce"];
 const NEVER=["Meat","Fish","Eggs","Dairy","Gluten"];
 const DELIVERY_MIN=60; // typical delivery wait we compete with (assumption)
+const SHOTS=[
+ {k:"fridge",label:"Fridge",h:"What's in your fridge?",p:"Open the fridge and fill the frame. One photo.",btn:"Snap the fridge",next:"Next: freezer"},
+ {k:"freezer",label:"Freezer",h:"And the freezer?",p:"Open the freezer and fill the frame. One photo.",btn:"Snap the freezer",next:"That's both"}
+];
 
 /* ---------- state ---------- */
 const store={get(k,d){try{const v=localStorage.getItem("fridgy."+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("fridgy."+k,JSON.stringify(v))}catch(e){}}};
-const S={view:store.get("onboarded",false)?"snap":"ob1",never:store.get("never",[]),fridge:{},text:"",pick:0,step:0,cooked:store.get("cooked",0),canPhoto:false,busy:false,err:"",fromPhoto:false};
+const S={view:store.get("onboarded",false)?"snap":"ob1",never:store.get("never",[]),fridge:{},text:"",pick:0,step:0,cooked:store.get("cooked",0),canPhoto:false,busy:false,err:"",fromPhoto:false,shot:0,pics:{fridge:"",freezer:""}};
 let SAMPLE=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -132,24 +150,33 @@ function ranked(){
 const V={
 ob1(){return `${logo}<div class="top"><span></span>${dots(0)}<button class="ghost" onclick="finishOb()">Skip</button></div>
   <div class="card"><h2>Dinner from your fridge, in under 30 minutes.</h2>
-  <p class="muted">Snap one photo of your fridge. Get one meal you can cook right now, faster than a delivery arrives.</p></div>
+  <p class="muted">Snap your fridge, then your freezer. Get one meal you can cook right now, faster than a delivery arrives.</p></div>
   <div class="grow"></div><button class="btn" onclick="go('ob2')">Next</button>`},
 ob2(){return `${logo}<div class="top"><button class="ghost" onclick="go('ob1')">Back</button>${dots(1)}<button class="ghost" onclick="finishOb()">Skip</button></div>
   <div class="card"><h2>Anything you never eat?</h2><p class="muted">Tap any. You can change this later.</p>
   <div class="chips">${NEVER.map(n=>`<button class="chip ${S.never.includes(n)?"no":""}" onclick="toggleNever('${n}')">${S.never.includes(n)?"✕ ":""}${n}</button>`).join("")}</div></div>
   <div class="grow"></div><button class="btn" onclick="finishOb()">Done</button>`},
-snap(){return `${logo}
-  <div class="card"><h2>What's in your fridge?</h2>
-  <p class="muted">Open the fridge and take one photo. No typing, no amounts.</p>
-  ${S.busy?`<p class="step">Looking at your fridge…</p>`:""}
+snap(){const s=SHOTS[S.shot]||SHOTS[0],pic=S.pics[s.k];return `${logo}
+  <div class="top">${S.shot?`<button class="ghost" onclick="S.shot--;go('snap')">Back</button>`:"<span></span>"}${dots(S.shot)}<button class="ghost" onclick="skipShots()">Skip</button></div>
+  <div class="card"><h2>${s.h}</h2>
+  <p class="muted">${s.p}</p>
+  ${S.busy?`<p class="step">Looking at your ${s.k}…</p>`:""}
   ${S.err?`<p class="pill red" style="display:inline-block">${esc(S.err)}</p>`:""}</div>
-  <div class="grow"></div>
-  <label class="btn" style="display:block;text-align:center;${S.busy?"opacity:.45;pointer-events:none":""}">📷 Snap your fridge<input type="file" accept="image/*" capture="environment" hidden onchange="photo(this.files[0])"></label>
-  <button class="link" onclick="S.fromPhoto=false;go('home')">Or tap in what you have</button>`},
-home(){const n=haveList().length;return `${logo}
-  ${S.canPhoto?`<div class="top"><button class="ghost" onclick="go('snap')">${S.fromPhoto?"Retake photo":"Back to photo"}</button><span></span></div>`:""}
-  <div class="card"><h2>${S.fromPhoto?"Here's what I saw":"What's in your fridge?"}</h2>
-  <p class="muted small">${S.fromPhoto?"Fix anything wrong. ":""}Tap once if you have it. Tap again if it should be used up first.</p>
+  <div class="frame" aria-label="${s.label} photo frame">
+    <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+    <span class="tag">${s.label}</span>
+    ${pic?`<img alt="Your ${s.k}" src="${pic}">`:`<p class="aim">Fit the shelves in the frame</p>`}
+  </div>
+  ${pic
+    ?`<button class="btn" ${S.busy?"disabled":""} onclick="nextShot()">${s.next}</button>
+      <label class="link">Retake<input type="file" accept="image/*" capture="environment" hidden onchange="photo(this.files[0])"></label>`
+    :`<label class="btn" style="display:block;text-align:center;${S.busy?"opacity:.45;pointer-events:none":""}">📷 ${s.btn}<input type="file" accept="image/*" capture="environment" hidden onchange="photo(this.files[0])"></label>
+      <button class="link" onclick="nextShot()">Skip this photo</button>`}`},
+home(){const n=haveList().length,seen=SHOTS.some(s=>S.pics[s.k]);return `${logo}
+  <div class="top"><button class="ghost" onclick="S.shot=0;go('snap')">Back to photos</button><span></span></div>
+  <div class="card"><h2>${S.fromPhoto&&S.canPhoto?"Here's what I saw":seen?"Your fridge and freezer":"What's in your fridge?"}</h2>
+  ${seen?`<div class="thumbs">${SHOTS.map(s=>`<div class="mini">${S.pics[s.k]?`<img alt="${s.label}" src="${S.pics[s.k]}">`:`<span>Skipped</span>`}<b>${s.label}</b></div>`).join("")}</div>`:""}
+  <p class="muted small">${S.fromPhoto&&S.canPhoto?"Fix anything wrong. ":""}Tap once if you have it. Tap again if it should be used up first.</p>
   <div class="legend"><span><b style="background:var(--mint)"></b>I have it</span><span><b style="background:var(--coral)"></b>Use first</span></div>
   <div class="chips">${ITEMS.map(i=>`<button class="chip ${S.fridge[i]||""}" onclick="cycle('${i}')">${i}</button>`).join("")}</div>
   <label class="small muted" for="txt">Something else? Type it, no amounts needed.</label>
@@ -175,28 +202,38 @@ done(){const r=ranked()[S.pick%ranked().length].r;return `${logo}
   <div class="card"><h2>Dinner's ready. Enjoy!</h2><p class="big">${r.min} min</p><p class="muted">vs about ${DELIVERY_MIN} min for a delivery.</p></div>
   <div class="card"><p><b>Did you cook this instead of ordering?</b></p>
   <p class="muted small">Cooked instead of ordering so far: ${S.cooked}</p></div>
-  <div class="grow"></div><button class="btn" onclick="S.cooked++;store.set('cooked',S.cooked);S.fridge={};S.text='';S.fromPhoto=false;go('snap')">Yes, I cooked it</button>
-  <button class="link" onclick="S.fridge={};S.text='';S.fromPhoto=false;go('snap')">No, back to start</button>`}
+  <div class="grow"></div><button class="btn" onclick="S.cooked++;store.set('cooked',S.cooked);restart()">Yes, I cooked it</button>
+  <button class="link" onclick="restart()">No, back to start</button>`}
 };
-function render(){const v=S.view==="snap"&&!S.canPhoto?"home":S.view;$("root").innerHTML=V[v]();scrollTo(0,0)}
+function render(){$("root").innerHTML=V[S.view]();scrollTo(0,0)}
 function go(v){S.view=v;render()}
-function finishOb(){store.set("onboarded",true);store.set("never",S.never);go("snap")}
-/* Photo: Claude looks at the picture and lists the food it can see (needs the viewer's OK the first time). */
+function finishOb(){store.set("onboarded",true);store.set("never",S.never);S.shot=0;go("snap")}
+function clearPics(){SHOTS.forEach(s=>{if(S.pics[s.k])URL.revokeObjectURL(S.pics[s.k])});S.pics={fridge:"",freezer:""};S.shot=0}
+function restart(){S.fridge={};S.text="";S.fromPhoto=false;S.err="";clearPics();go("snap")}
+function skipShots(){S.err="";S.busy=false;go("home")}
+function nextShot(){S.err="";if(S.shot<SHOTS.length-1){S.shot++;go("snap")}else go("home")}
+/* Photo: keep the shot in the frame. Claude lists the food when that tool is available. */
 async function photo(file){
-  if(!file||!SAMPLE)return;
-  S.busy=true;S.err="";render();
+  if(!file)return;
+  const key=SHOTS[S.shot].k;
+  if(S.pics[key])URL.revokeObjectURL(S.pics[key]);
+  S.pics[key]=URL.createObjectURL(file);
+  S.fromPhoto=true;S.err="";
+  if(!SAMPLE){render();return}
+  S.busy=true;render();
   try{
-    const found=await SAMPLE.json("This is a photo of the inside of someone's fridge. List the foods you can clearly see. "
+    const found=await SAMPLE.json("This is a photo of the inside of someone's "+key+". List the foods you can clearly see. "
       +"Use these exact names when they fit: "+ITEMS.join(", ")+". For anything else use a short lowercase name. "
       +"Reply with only a JSON array of strings, e.g. [\"eggs\",\"courgette\",\"pesto\"].",{images:file,modelTier:"quick"});
     const names=(Array.isArray(found)?found:[]).map(x=>String(x).toLowerCase().trim()).filter(Boolean).slice(0,40);
-    if(!names.length){S.err="I couldn't spot any food. Try again with the light on, or tap it in.";return}
-    S.fridge={};const extra=[];
+    if(!names.length){S.err="I couldn't spot any food. Try again with the light on, or skip this photo.";return}
+    if(S.shot===0){S.fridge={};S.text=""}
+    const extra=(S.text?S.text.split(",").map(x=>x.trim()).filter(Boolean):[]);
     names.forEach(n=>{const hit=ITEMS.find(i=>n===i||n.includes(i)||i.includes(n));if(hit)S.fridge[hit]="have";else extra.push(n)});
-    S.text=extra.join(", ");S.fromPhoto=true;S.view="home";
+    S.text=[...new Set(extra)].join(", ");
   }catch(e){
-    S.err=e&&e.code==="not_granted"?"Photo reading is off. Tap in what you have instead.":e&&e.code==="rate_limited"?"Too many photos for now. Try again in a bit, or tap it in.":"That didn't work. Try another photo, or tap it in.";
-    if(e&&["not_granted","sampling_disabled","images_unavailable"].includes(e.code)){S.canPhoto=false;S.view="home"}
+    S.err=e&&e.code==="not_granted"?"Photo reading is off. The photo stays in the frame. Tap in what you have.":e&&e.code==="rate_limited"?"Too many photos for now. Try again in a bit, or skip.":"That didn't work. Try another photo, or skip.";
+    if(e&&["not_granted","sampling_disabled","images_unavailable"].includes(e.code))S.canPhoto=false;
   }finally{S.busy=false;render()}
 }
 (async()=>{try{const s=await window.claude?.use?.("sample");if(!s)return;const l=await s.limits().catch(()=>null);if(l&&l.images){SAMPLE=s;S.canPhoto=true;if(S.view==="snap")render()}}catch(e){}})();
