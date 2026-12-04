@@ -1,0 +1,208 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fridgy - dinner from your fridge</title>
+<style>
+/* Kept from the original Fridgy: palette, rounded font, card and button style. Always light. */
+:root{color-scheme:light}
+:root{
+  --bg:#f3fbef; --card:#fff; --ink:#1d2b22; --mute:#5f7265; --line:#dcebd5;
+  --coral:#ff5a4d; --lime:#b9f04c; --mint:#2fcf9a; --sun:#ffc83d;
+  --r:20px; --font:ui-rounded,"SF Pro Rounded","Avenir Next Rounded","Nunito","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font-family:var(--font);background:var(--bg);color:var(--ink);font-size:16px;line-height:1.5}
+button,input,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;letter-spacing:-.02em}
+h2{font-size:28px;font-weight:900;line-height:1.1}
+h3{font-size:22px;font-weight:900;line-height:1.15}
+p{margin:.4em 0}
+.app{max-width:480px;margin:0 auto;padding:20px 16px 32px;min-height:100svh;display:flex;flex-direction:column}
+.logo{font-size:22px;font-weight:900;display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.logo span{background:var(--lime);border-radius:10px;padding:0 6px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:14px}
+.muted{color:var(--mute)} .small{font-size:14px}
+.btn{width:100%;border:0;border-radius:99px;padding:16px 22px;font-weight:900;cursor:pointer;background:var(--coral);color:#fff;font-size:18px;box-shadow:0 4px 0 #c93a2f}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #c93a2f}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.link{display:block;margin:10px auto 0;background:none;border:0;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:40px}
+.ghost{background:none;border:0;color:var(--mute);font-weight:800;cursor:pointer;padding:8px 0}
+.dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--mint);width:22px;border-radius:9px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:99px;padding:8px 14px;font-weight:800;cursor:pointer;min-height:44px}
+.chip.have{background:#e3f7ea;border-color:var(--mint);color:#0d3b22}
+.chip.first{background:#ffe7e3;border-color:var(--coral);color:#7a1d14}
+.chip.no{background:#ffe7e3;border-color:var(--coral);color:#7a1d14}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+textarea{width:100%;min-height:70px;border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--card);resize:vertical;font-size:16px}
+textarea:focus,button:focus-visible{outline:3px solid #6c4cff66;outline-offset:2px}
+.grow{flex:1}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.pill{border-radius:99px;padding:4px 12px;font-weight:800;font-size:14px;background:#eef9e8;color:#1d2b22;white-space:nowrap}
+.pill.red{background:#ffe1dd;color:#b3261e}
+.big{font-size:56px;font-weight:900;line-height:1;color:var(--mint)}
+.step{font-size:22px;font-weight:800;line-height:1.35}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;margin:10px 0 16px}.bar div{height:100%;background:linear-gradient(90deg,var(--mint),var(--lime))}
+.ing{padding-left:20px;margin:8px 0}
+</style>
+</head>
+<body>
+<div class="app" id="root"></div>
+<script>
+"use strict";
+/* ---------- quick weeknight recipes: all 30 minutes or less (sample data); simple bases make a meal from 1-2 items ---------- */
+// need: must-have items. opt: nice extras. no: tags that clash with "never eat" choices.
+const RECIPES=[
+ {n:"Courgette & pesto frittata",min:20,need:["eggs","courgette","pesto"],opt:["parmesan","spinach","tomatoes"],no:["eggs","dairy"],
+  steps:["Whisk the eggs with a pinch of salt (and grated parmesan, if you have it).","Slice the courgette thinly and fry in an oiled pan for 4 minutes.","Add spinach or tomatoes now if you have them.","Pour in the eggs and dot the pesto on top.","Lid on, low heat, 8 minutes until set."]},
+ {n:"Tomato & egg stir-fry",min:15,need:["eggs","tomatoes"],opt:["onion","rice","soy sauce"],no:["eggs"],
+  steps:["Scramble the eggs softly, then take them out of the pan.","Fry chopped tomatoes (and onion) for 4 minutes until juicy.","Add a splash of soy sauce or a pinch of sugar and salt.","Fold the eggs back in. Serve on rice if you have it."]},
+ {n:"Spinach pesto pasta",min:15,need:["pasta","pesto"],opt:["spinach","parmesan","tomatoes"],no:["gluten","dairy"],
+  steps:["Boil the pasta in salted water.","Drop the spinach into the pot for the last minute.","Drain, keeping a splash of the water.","Stir in pesto and the splash of water. Top with parmesan."]},
+ {n:"Quick chickpea & spinach curry",min:25,need:["chickpeas","onion"],opt:["spinach","tomatoes","rice"],no:[],
+  steps:["Fry the chopped onion for 5 minutes.","Add curry powder or paste, if you have it, or cumin and paprika, and fry for 1 minute.","Add the drained chickpeas and chopped tomatoes. Simmer 10 minutes.","Stir in the spinach until it wilts. Serve with rice or bread."]},
+ {n:"Cheese & bean quesadilla",min:10,need:["tortillas","cheese"],opt:["beans","peppers","onion"],no:["dairy","gluten"],
+  steps:["Scatter cheese (and beans, peppers) over half a tortilla.","Fold it over.","Dry-fry 3 minutes per side until crisp and melted.","Cut into wedges."]},
+ {n:"Egg fried rice",min:20,need:["rice","eggs"],opt:["peas","carrots","onion","soy sauce"],no:["eggs"],
+  steps:["Use leftover rice, or cook rice and spread it out to cool a little.","Fry diced carrot, onion and peas for 4 minutes.","Push to one side and scramble the eggs.","Add the rice and soy sauce and fry hot for 3 minutes."]},
+ {n:"Shakshuka",min:25,need:["eggs","tomatoes","onion"],opt:["peppers","cheese"],no:["eggs"],
+  steps:["Fry the onion (and peppers) for 6 minutes.","Add chopped tomatoes, paprika and salt. Simmer 8 minutes.","Make little wells and crack in the eggs.","Lid on, 6 minutes until the whites are set."]},
+ {n:"Chicken & veg stir-fry",min:20,need:["chicken","soy sauce"],opt:["peppers","carrots","onion","rice"],no:["meat"],
+  steps:["Slice the chicken thinly and fry on high heat for 5 minutes.","Add sliced peppers, carrots and onion. Fry 4 minutes.","Add soy sauce and a splash of water.","Serve on rice or noodles."]},
+ {n:"Tuna tomato pasta",min:15,need:["pasta","tuna"],opt:["tomatoes","onion"],no:["fish","gluten"],
+  steps:["Boil the pasta.","Fry the onion, add chopped tomatoes for 5 minutes.","Flake in the tuna and warm through.","Toss with the pasta."]},
+ /* simple bases: a meal from as few as 1-2 things you have */
+ {n:"Soft scrambled eggs",min:8,need:["eggs"],opt:["cheese","parmesan","spinach","tomatoes","pesto"],no:["eggs","dairy"],
+  steps:["Whisk the eggs with a pinch of salt.","Melt a little butter or oil in a pan on low heat.","Stir the eggs slowly until just set, about 3 minutes.","Fold in anything extra you have (cheese, spinach, tomatoes) and serve."]},
+ {n:"Olive oil & pepper pasta",min:12,need:["pasta"],opt:["parmesan","cheese","pesto","spinach","tomatoes","peas"],no:["gluten"],
+  steps:["Boil the pasta in well-salted water.","Keep a cup of the pasta water, then drain.","Toss with olive oil, lots of black pepper and a splash of the water.","Add whatever extras you have and serve."]},
+ {n:"Veggie fried rice",min:15,need:["rice"],opt:["peas","carrots","onion","peppers","spinach","soy sauce"],no:[],
+  steps:["Use leftover rice, or cook rice and let it steam dry for a few minutes.","Fry any veg you have in oil for 4 minutes.","Add the rice and fry on high heat for 3 minutes.","Season with soy sauce or salt."]},
+ {n:"Crispy pan veg",min:15,need:[],any:["courgette","peppers","carrots","onion","spinach","peas","tomatoes"],opt:["soy sauce","pesto","cheese","parmesan"],no:[],
+  steps:["Chop your veg into bite-size pieces.","Heat oil in a pan until hot.","Fry the veg 8 to 10 minutes, stirring now and then, until browned.","Season with salt and pepper, plus soy sauce, pesto or cheese if you have them."]},
+ {n:"Crispy spiced chickpeas",min:15,need:["chickpeas"],opt:["spinach","tomatoes","onion"],no:[],
+  steps:["Drain and pat the chickpeas dry.","Fry in oil on medium-high heat for 8 minutes until crisp.","Add paprika or cumin and salt in the last minute.","Eat as is, or with any veg you have."]},
+ {n:"Simple red lentil dal",min:25,need:["lentils"],opt:["onion","tomatoes","spinach","rice"],no:[],
+  steps:["Rinse the lentils.","Simmer in 3 times their volume of water for 20 minutes, stirring now and then.","Season with salt and any spice you have (cumin, curry powder, paprika).","Add onion, tomatoes or spinach if you have them, and serve."]},
+ {n:"Spiced bean skillet",min:15,need:["beans"],opt:["onion","peppers","tomatoes","cheese","tortillas"],no:[],
+  steps:["Fry any onion or peppers you have for 4 minutes.","Add the drained beans with paprika or cumin.","Simmer 5 minutes, mashing a few beans to thicken.","Top with cheese, or wrap in a tortilla."]},
+ {n:"Golden pan chicken",min:20,need:["chicken"],opt:["peppers","onion","carrots","rice","soy sauce"],no:["meat"],
+  steps:["Season the chicken with salt and pepper.","Fry in oil on medium-high heat, 6 minutes per side, until cooked through.","Rest 2 minutes, then slice.","Serve with rice or any veg you have."]},
+ {n:"Tuna & tomato salad",min:5,need:["tuna"],opt:["tomatoes","onion","beans","peppers"],no:["fish"],
+  steps:["Drain the tuna.","Chop any tomatoes, onion or peppers you have.","Mix together with oil, salt and pepper.","Eat as is, or on bread or rice."]},
+ {n:"Crispy tortilla melts",min:8,need:["tortillas"],opt:["cheese","parmesan","pesto","beans","tomatoes"],no:["gluten"],
+  steps:["Spread or sprinkle whatever you have (cheese, pesto, beans) over a tortilla.","Dry-fry in a pan for 3 minutes until crisp underneath.","Fold or roll it up.","Cut into pieces and eat warm."]},
+ {n:"Red lentil soup",min:30,need:["lentils","onion"],opt:["carrots","tomatoes"],no:[],
+  steps:["Fry chopped onion and carrot for 5 minutes.","Add rinsed lentils, tomatoes and 1 litre of water or stock.","Simmer 20 minutes until soft.","Season, and blend if you like it smooth."]}
+];
+const ITEMS=["eggs","courgette","spinach","tomatoes","onion","peppers","carrots","peas","cheese","parmesan","pesto","pasta","rice","tortillas","beans","chickpeas","lentils","tuna","chicken","soy sauce"];
+const NEVER=["Meat","Fish","Eggs","Dairy","Gluten"];
+const DELIVERY_MIN=60; // typical delivery wait we compete with (assumption)
+
+/* ---------- state ---------- */
+const store={get(k,d){try{const v=localStorage.getItem("fridgy."+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("fridgy."+k,JSON.stringify(v))}catch(e){}}};
+const S={view:store.get("onboarded",false)?"snap":"ob1",never:store.get("never",[]),fridge:{},text:"",pick:0,step:0,cooked:store.get("cooked",0),canPhoto:false,busy:false,err:"",fromPhoto:false};
+let SAMPLE=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const logo='<div class="logo"><span>🧊</span>Fridgy</div>';
+const dots=n=>`<div class="dots"><i class="${n===0?"on":""}"></i><i class="${n===1?"on":""}"></i></div>`;
+
+/* ---------- matching ---------- */
+function haveList(){
+  const typed=S.text.toLowerCase();
+  const fromText=ITEMS.filter(i=>typed.includes(i)||typed.includes(i.replace(/s$/,"")));
+  return [...new Set([...Object.keys(S.fridge),...fromText])];
+}
+function ranked(){
+  const have=haveList(),first=Object.keys(S.fridge).filter(k=>S.fridge[k]==="first");
+  const never=S.never.map(n=>n.toLowerCase());
+  return RECIPES.filter(r=>!r.no.some(t=>never.includes(t)))
+    .map(r=>{const missing=r.need.filter(i=>!have.includes(i));if(r.any&&!r.any.some(i=>have.includes(i)))missing.push("veg");
+      const extras=[...(r.any||[]),...r.opt].filter(i=>have.includes(i));
+      const usesFirst=[...r.need,...(r.any||[]),...r.opt].filter(i=>first.includes(i));
+      return {r,missing,extras,usesFirst,score:-missing.length*10+r.need.length*2+usesFirst.length*3+extras.length-r.min/30}})
+    .filter(m=>!m.missing.length) // only meals you can cook with what you have: never ask for missing ingredients
+    .sort((a,b)=>b.score-a.score);
+}
+
+/* ---------- screens: one main action each ---------- */
+const V={
+ob1(){return `${logo}<div class="top"><span></span>${dots(0)}<button class="ghost" onclick="finishOb()">Skip</button></div>
+  <div class="card"><h2>Dinner from your fridge, in under 30 minutes.</h2>
+  <p class="muted">Snap one photo of your fridge. Get one meal you can cook right now, faster than a delivery arrives.</p></div>
+  <div class="grow"></div><button class="btn" onclick="go('ob2')">Next</button>`},
+ob2(){return `${logo}<div class="top"><button class="ghost" onclick="go('ob1')">Back</button>${dots(1)}<button class="ghost" onclick="finishOb()">Skip</button></div>
+  <div class="card"><h2>Anything you never eat?</h2><p class="muted">Tap any. You can change this later.</p>
+  <div class="chips">${NEVER.map(n=>`<button class="chip ${S.never.includes(n)?"no":""}" onclick="toggleNever('${n}')">${S.never.includes(n)?"✕ ":""}${n}</button>`).join("")}</div></div>
+  <div class="grow"></div><button class="btn" onclick="finishOb()">Done</button>`},
+snap(){return `${logo}
+  <div class="card"><h2>What's in your fridge?</h2>
+  <p class="muted">Open the fridge and take one photo. No typing, no amounts.</p>
+  ${S.busy?`<p class="step">Looking at your fridge…</p>`:""}
+  ${S.err?`<p class="pill red" style="display:inline-block">${esc(S.err)}</p>`:""}</div>
+  <div class="grow"></div>
+  <label class="btn" style="display:block;text-align:center;${S.busy?"opacity:.45;pointer-events:none":""}">📷 Snap your fridge<input type="file" accept="image/*" capture="environment" hidden onchange="photo(this.files[0])"></label>
+  <button class="link" onclick="S.fromPhoto=false;go('home')">Or tap in what you have</button>`},
+home(){const n=haveList().length;return `${logo}
+  ${S.canPhoto?`<div class="top"><button class="ghost" onclick="go('snap')">${S.fromPhoto?"Retake photo":"Back to photo"}</button><span></span></div>`:""}
+  <div class="card"><h2>${S.fromPhoto?"Here's what I saw":"What's in your fridge?"}</h2>
+  <p class="muted small">${S.fromPhoto?"Fix anything wrong. ":""}Tap once if you have it. Tap again if it should be used up first.</p>
+  <div class="legend"><span><b style="background:var(--mint)"></b>I have it</span><span><b style="background:var(--coral)"></b>Use first</span></div>
+  <div class="chips">${ITEMS.map(i=>`<button class="chip ${S.fridge[i]||""}" onclick="cycle('${i}')">${i}</button>`).join("")}</div>
+  <label class="small muted" for="txt">Something else? Type it, no amounts needed.</label>
+  <textarea id="txt" placeholder="e.g. half a courgette, some spinach" oninput="S.text=this.value;upd()">${esc(S.text)}</textarea></div>
+  <div class="grow"></div><button class="btn" id="find" ${n?"":"disabled"} onclick="S.pick=0;go('meal')">${n?"Find my dinner":"Tap what you have first"}</button>
+  <button class="link small" onclick="go('ob2')">Never-eat list (${S.never.length})</button>`},
+meal(){const list=ranked();if(!list.length)return `${logo}<div class="card"><h2>Almost there</h2><p class="muted">Add one more thing you have, like pasta, rice, eggs or any vegetable, and I'll find you a meal.</p></div><div class="grow"></div><button class="btn" onclick="go('home')">Add more</button>`;
+  const m=list[S.pick%list.length],r=m.r;
+  return `${logo}<div class="top"><button class="ghost" onclick="go('home')">Back</button><span></span></div>
+  <div class="card"><p class="muted small">Tonight, one meal:</p><h3>${r.n}</h3>
+  <div class="facts"><span class="pill">⏱ ${r.min} min</span><span class="pill">${DELIVERY_MIN-r.min} min faster than delivery</span></div>
+  ${m.usesFirst.length?`<p class="pill red" style="display:inline-block">Uses up your ${m.usesFirst.join(", ")}</p>`:""}
+  <p><b>You'll use:</b> ${[...r.need,...m.extras].join(", ")}</p>
+  <p class="muted small">All from your fridge, plus oil, salt and pepper.</p></div>
+  <div class="grow"></div><button class="btn" onclick="S.step=0;go('cook')">Cook this</button>
+  ${list.length>1?`<button class="link" onclick="S.pick++;render()">Not feeling it? Show one other</button>`:""}`},
+cook(){const r=ranked()[S.pick%ranked().length].r,last=S.step===r.steps.length-1;
+  return `${logo}<div class="top"><button class="ghost" onclick="S.step?(S.step--,render()):go('meal')">${S.step?"Previous":"Back"}</button><span class="small muted">Step ${S.step+1} of ${r.steps.length}</span></div>
+  <div class="bar"><div style="width:${(S.step+1)/r.steps.length*100}%"></div></div>
+  <div class="card"><p class="step">${esc(r.steps[S.step])}</p></div>
+  <div class="grow"></div><button class="btn" onclick="${last?"go('done')":"S.step++;render()"}">${last?"I'm done":"Next step"}</button>`},
+done(){const r=ranked()[S.pick%ranked().length].r;return `${logo}
+  <div class="card"><h2>Dinner's ready. Enjoy!</h2><p class="big">${r.min} min</p><p class="muted">vs about ${DELIVERY_MIN} min for a delivery.</p></div>
+  <div class="card"><p><b>Did you cook this instead of ordering?</b></p>
+  <p class="muted small">Cooked instead of ordering so far: ${S.cooked}</p></div>
+  <div class="grow"></div><button class="btn" onclick="S.cooked++;store.set('cooked',S.cooked);S.fridge={};S.text='';S.fromPhoto=false;go('snap')">Yes, I cooked it</button>
+  <button class="link" onclick="S.fridge={};S.text='';S.fromPhoto=false;go('snap')">No, back to start</button>`}
+};
+function render(){const v=S.view==="snap"&&!S.canPhoto?"home":S.view;$("root").innerHTML=V[v]();scrollTo(0,0)}
+function go(v){S.view=v;render()}
+function finishOb(){store.set("onboarded",true);store.set("never",S.never);go("snap")}
+/* Photo: Claude looks at the picture and lists the food it can see (needs the viewer's OK the first time). */
+async function photo(file){
+  if(!file||!SAMPLE)return;
+  S.busy=true;S.err="";render();
+  try{
+    const found=await SAMPLE.json("This is a photo of the inside of someone's fridge. List the foods you can clearly see. "
+      +"Use these exact names when they fit: "+ITEMS.join(", ")+". For anything else use a short lowercase name. "
+      +"Reply with only a JSON array of strings, e.g. [\"eggs\",\"courgette\",\"pesto\"].",{images:file,modelTier:"quick"});
+    const names=(Array.isArray(found)?found:[]).map(x=>String(x).toLowerCase().trim()).filter(Boolean).slice(0,40);
+    if(!names.length){S.err="I couldn't spot any food. Try again with the light on, or tap it in.";return}
+    S.fridge={};const extra=[];
+    names.forEach(n=>{const hit=ITEMS.find(i=>n===i||n.includes(i)||i.includes(n));if(hit)S.fridge[hit]="have";else extra.push(n)});
+    S.text=extra.join(", ");S.fromPhoto=true;S.view="home";
+  }catch(e){
+    S.err=e&&e.code==="not_granted"?"Photo reading is off. Tap in what you have instead.":e&&e.code==="rate_limited"?"Too many photos for now. Try again in a bit, or tap it in.":"That didn't work. Try another photo, or tap it in.";
+    if(e&&["not_granted","sampling_disabled","images_unavailable"].includes(e.code)){S.canPhoto=false;S.view="home"}
+  }finally{S.busy=false;render()}
+}
+(async()=>{try{const s=await window.claude?.use?.("sample");if(!s)return;const l=await s.limits().catch(()=>null);if(l&&l.images){SAMPLE=s;S.canPhoto=true;if(S.view==="snap")render()}}catch(e){}})();
+function toggleNever(n){S.never=S.never.includes(n)?S.never.filter(x=>x!==n):[...S.never,n];store.set("never",S.never);render()}
+function cycle(i){const c=S.fridge[i];if(!c)S.fridge[i]="have";else if(c==="have")S.fridge[i]="first";else delete S.fridge[i];render()}
+function upd(){const n=haveList().length,b=$("find");b.disabled=!n;b.textContent=n?"Find my dinner":"Tap what you have first"}
+render();
+</script>
+</body></html>
